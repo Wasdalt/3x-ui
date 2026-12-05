@@ -36,6 +36,9 @@ if [ -f "${XUI_FORK_CLI}" ]; then
     rm -f "${XUI_FORK_CLI}"
     echo -e "${green}  ✓ x-ui-fork удалён${plain}"
 fi
+if [ -L /usr/bin/xf ] || [ -f /usr/bin/xf ]; then
+    rm -f /usr/bin/xf
+fi
 
 if [ -f "${XUI_FORK_PROJECT_FILE}" ]; then
     rm -f "${XUI_FORK_PROJECT_FILE}"

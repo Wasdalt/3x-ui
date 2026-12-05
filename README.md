@@ -93,6 +93,11 @@ x-ui-fork downgrade 2.4.3
 Команда `x-ui-fork` доступна глобально в системе и автоматически запрашивает `sudo` при необходимости:
 
 ```bash
+x-ui-fork                # открыть русское интерактивное CLI-меню форка (коротко: xf)
+x-ui-fork setup          # мастер настройки ноды локации или RU-моста без правки .env
+x-ui-fork summary        # сводка по .env, входящим и hosts (без секретов)
+x-ui-fork preset <тип> [домен]  # пресеты: all443 | direct443_8448 | no443 | ru_bridge_443
+x-ui-fork domain <домен> # сменить домен везде (БД, .env, сертификаты, SelfSteal, SNI-router)
 x-ui-fork menu           # открыть официальное меню автора 3x-ui
 x-ui-fork update [v]     # полное обновление (официальный 3x-ui + fork, опционально версия)
 x-ui-fork apply          # быстро применить fork-обвязку (.env/init-config/certbot)

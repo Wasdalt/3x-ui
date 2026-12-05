@@ -69,8 +69,20 @@ fi
 if [ -f "${SCRIPT_DIR}/x-ui-fork.sh" ]; then
     chmod +x "${SCRIPT_DIR}/x-ui-fork.sh"
     ln -sf "${SCRIPT_DIR}/x-ui-fork.sh" "$XUI_FORK_CLI"
+    ln -sf "$XUI_FORK_CLI" /usr/bin/xf
     echo "$SCRIPT_DIR" > "$XUI_FORK_PROJECT_FILE"
-    echo -e "${green}  ✓ x-ui-fork обновлён${plain}"
+    echo -e "${green}  ✓ x-ui-fork (xf) обновлён${plain}"
+fi
+if [ -f "${SCRIPT_DIR}/fork-menu.sh" ]; then
+    cp -f "${SCRIPT_DIR}/fork-menu.sh" "${XUI_DIR}/fork-menu.sh"
+    chmod +x "${XUI_DIR}/fork-menu.sh"
+fi
+if [ -f "${SCRIPT_DIR}/fork-cli-helper.py" ]; then
+    cp -f "${SCRIPT_DIR}/fork-cli-helper.py" "${XUI_DIR}/fork-cli-helper.py"
+    chmod +x "${XUI_DIR}/fork-cli-helper.py"
+fi
+if [ -f "${SCRIPT_DIR}/.env.example" ]; then
+    cp -f "${SCRIPT_DIR}/.env.example" "${XUI_DIR}/.env.example"
 fi
 
 if [ -f "${XUI_DIR}/x-ui.sh" ]; then

@@ -57,8 +57,8 @@ resolve_project_dir() {
 
 PROJECT_DIR=$(resolve_project_dir)
 _fork_readonly=0
-case "${1:-help}:${2:-}" in
-    policy:*|controller:plan|controller:status|controller:log) _fork_readonly=1 ;;
+case "${1:-ui}:${2:-}" in
+    help:*|-h:*|--help:*|policy:*|summary:*|controller:plan|controller:status|controller:log) _fork_readonly=1 ;;
 esac
 if [ "$_fork_readonly" -eq 0 ] && [ "$EUID" -eq 0 ] && [ -d "$PROJECT_DIR" ] && [ -f "$PROJECT_DIR/native-apply.sh" ]; then
     mkdir -p "/etc/x-ui"
@@ -158,35 +158,130 @@ panel_url() {
 
 show_help() {
     cat <<EOF
-3x-ui fork unified CLI
+3x-ui fork unified CLI (интерактивное меню: x-ui-fork или xf)
 
-Usage: x-ui-fork <command>
+Usage: x-ui-fork [command]
 
 Commands:
-  menu      Open official author x-ui menu
-  apply     Apply fork overlay only (.env, init-config, systemd hooks)
-  update    Update official 3x-ui, then reapply fork overlay (optional: [version])
-  downgrade Rollback official 3x-ui to specific version (e.g. 2.4.3)
-  restart   Restart x-ui systemd service
-  status    Show status of x-ui and HAProxy services
-  log       Show live logs (journalctl / docker)
-  backup    Create instant database backup
-  restore   Restore database from backup file and apply configuration (optional: [file])
-  haproxy   Show HAProxy container/service status, logs and config
-  selfsteal Manage SelfSteal (status, plan, validate, certificate, apply, templates)
-  hosts     Synchronize subscription Hosts with inbounds (sync, status)
-  hosts-inherit Live fingerprint/ALPN inheritance (plan, once, install, status); no Xray restart
-  sni-router Dedicated common TCP443 router (plan, apply, status, stop); no DB rewrite
-  controller Managed Host/certificate/router cycle (plan, once, install, status, log, stop)
-  migrate-domain Migrate domain names across DB, inbounds, hosts, and .env (<old> <new>)
-  url       Print current panel URL from DB
-  env       Print active .env path
-  policy    Show effective opt-in permissions without applying configuration
-  help      Show this help
+  (без аргументов)  Открыть русское интерактивное меню форка (также: xf, ui)
+  setup | wizard    Мастер быстрой настройки ноды или RU-моста
+  summary           Показать сводку по .env, входящим и hosts (без секретов)
+  preset <тип> [домен]  Применить пресет (all443 | direct443_8448 | no443 | ru_bridge_443)
+  domain <домен>    Сменить домен сервера везде (БД, .env, сертификаты, SelfSteal, SNI-router)
+  menu              Open official author x-ui menu (/usr/bin/x-ui)
+  apply             Apply fork overlay only (.env, init-config, systemd hooks)
+  update            Update official 3x-ui, then reapply fork overlay (optional: [version])
+  downgrade         Rollback official 3x-ui to specific version (e.g. 2.4.3)
+  restart           Restart x-ui systemd service
+  status            Show status of x-ui and HAProxy services
+  log               Show live logs (journalctl / docker)
+  backup            Create instant database backup
+  restore           Restore database from backup file and apply configuration (optional: [file])
+  haproxy           Show HAProxy container/service status, logs and config
+  selfsteal         Manage SelfSteal (status, plan, validate, certificate, apply, templates)
+  hosts             Synchronize subscription Hosts with inbounds (sync, status)
+  hosts-inherit     Live fingerprint/ALPN inheritance (plan, once, install, status); no Xray restart
+  sni-router        Dedicated common TCP443 router (plan, apply, status, stop); no DB rewrite
+  controller        Managed Host/certificate/router cycle (plan, once, install, status, log, stop)
+  migrate-domain    Migrate domain names across DB, inbounds, hosts, and .env (<old> <new>)
+  url               Print current panel URL from DB
+  env               Print active .env path
+  policy            Show effective opt-in permissions without applying configuration
+  help              Show this help
 EOF
 }
 
-case "${1:-help}" in
+case "${1:-ui}" in
+    ui)
+        need_root
+        menu_script=""
+        if [ -f "${PROJECT_DIR}/fork-menu.sh" ]; then
+            menu_script="${PROJECT_DIR}/fork-menu.sh"
+        elif [ -f "/usr/local/x-ui/fork-menu.sh" ]; then
+            menu_script="/usr/local/x-ui/fork-menu.sh"
+        fi
+        if [ -n "$menu_script" ]; then
+            export XUI_FORK_PROJECT_DIR="${PROJECT_DIR}"
+            exec bash "$menu_script" menu
+        fi
+        echo -e "${red}fork-menu.sh не найден в ${PROJECT_DIR} или /usr/local/x-ui${plain}"
+        exit 1
+        ;;
+    setup|wizard)
+        need_root
+        menu_script=""
+        if [ -f "${PROJECT_DIR}/fork-menu.sh" ]; then
+            menu_script="${PROJECT_DIR}/fork-menu.sh"
+        elif [ -f "/usr/local/x-ui/fork-menu.sh" ]; then
+            menu_script="/usr/local/x-ui/fork-menu.sh"
+        fi
+        if [ -n "$menu_script" ]; then
+            export XUI_FORK_PROJECT_DIR="${PROJECT_DIR}"
+            exec bash "$menu_script" wizard
+        fi
+        echo -e "${red}fork-menu.sh не найден${plain}"
+        exit 1
+        ;;
+    summary)
+        helper_py="${PROJECT_DIR}/fork-cli-helper.py"
+        [ -f "$helper_py" ] || helper_py="/usr/local/x-ui/fork-cli-helper.py"
+        env_f="${XUI_ENV_FILE:-/etc/x-ui/.env}"
+        [ -f "$env_f" ] || env_f="${PROJECT_DIR}/.env"
+        exec python3 "$helper_py" summary --db "$DB_PATH" --env "$env_f"
+        ;;
+    preset)
+        need_root
+        preset_code="${2:-}"
+        preset_domain="${3:-}"
+        if [ -z "$preset_code" ]; then
+            echo -e "${yellow}Использование: x-ui-fork preset <all443|direct443_8448|no443|ru_bridge_443> [домен]${plain}"
+            exit 1
+        fi
+        helper_py="${PROJECT_DIR}/fork-cli-helper.py"
+        [ -f "$helper_py" ] || helper_py="/usr/local/x-ui/fork-cli-helper.py"
+        env_f="${XUI_ENV_FILE:-/etc/x-ui/.env}"
+        [ -f "$env_f" ] || env_f="${PROJECT_DIR}/.env"
+        if [ -z "$preset_domain" ] && [ -f "$DB_PATH" ]; then
+            preset_domain=$(python3 "$helper_py" detect-old-domain --db "$DB_PATH" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('base_domain') or d.get('web_domain') or '')")
+        fi
+        if [ -z "$preset_domain" ]; then
+            echo -e "${red}Укажите домен: x-ui-fork preset ${preset_code} <домен>${plain}"
+            exit 1
+        fi
+        python3 "$helper_py" apply-env --env "$env_f" --example "${PROJECT_DIR}/.env.example" --preset "$preset_code" --domain "$preset_domain" --clear-domain-overrides
+        [ -f "$DB_PATH" ] && python3 "$helper_py" apply-preset --db "$DB_PATH" --preset "$preset_code" --domain "$preset_domain"
+        [ -f "${PROJECT_DIR}/init-config.sh" ] && bash "${PROJECT_DIR}/init-config.sh" || true
+        systemctl restart x-ui 2>/dev/null || true
+        if [ "$preset_code" = "all443" ] || [ "$preset_code" = "ru_bridge_443" ]; then
+            bash "${PROJECT_DIR}/sni-router.sh" apply || true
+        fi
+        ;;
+    domain)
+        need_root
+        new_dom="${2:-}"
+        if [ -z "$new_dom" ]; then
+            echo -e "${yellow}Использование: x-ui-fork domain <новый_домен>${plain}"
+            exit 1
+        fi
+        helper_py="${PROJECT_DIR}/fork-cli-helper.py"
+        [ -f "$helper_py" ] || helper_py="/usr/local/x-ui/fork-cli-helper.py"
+        old_dom=""
+        if [ -f "$DB_PATH" ]; then
+            old_dom=$(python3 "$helper_py" detect-old-domain --db "$DB_PATH" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('base_domain') or d.get('web_domain') or '')")
+        fi
+        if [ -z "$old_dom" ]; then
+            echo -e "${red}Не удалось определить текущий домен из БД; используйте x-ui-fork migrate-domain <старый> <новый>${plain}"
+            exit 1
+        fi
+        bash "$0" migrate-domain "$old_dom" "$new_dom"
+        bash "$0" selfsteal certificate || true
+        [ -f "${PROJECT_DIR}/init-config.sh" ] && bash "${PROJECT_DIR}/init-config.sh" || true
+        env_f="/etc/x-ui/.env"
+        [ -f "$env_f" ] || env_f="${PROJECT_DIR}/.env"
+        if grep -qE "^XUI_SNI_ROUTER_ENABLE=true" "$env_f" 2>/dev/null; then
+            bash "$0" sni-router apply || true
+        fi
+        ;;
     menu)
         need_root
         if [ ! -x /usr/bin/x-ui ]; then
