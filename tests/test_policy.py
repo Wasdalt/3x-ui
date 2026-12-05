@@ -31,7 +31,7 @@ class PolicyTests(unittest.TestCase):
                      "XUI_CLEANUP_ORPHANS", "XUI_DB_MAINTENANCE", "XUI_AUTO_DB_APPLY",
                      "XUI_AUTO_CERTS", "XUI_AUTO_CERT_DOMAINS", "XUI_MANAGE_SYSTEM_NGINX",
                      "XUI_CERTBOT_STOP_WEB_SERVER", "XUI_SELFSTEAL_HTTP_REDIRECT",
-                     "XUI_REPAIR_XRAY_TEMPLATE", "XUI_SELFSTEAL_ALLOW_FALLBACK_CERT"):
+                     "XUI_SELFSTEAL_PANEL_PROXY", "XUI_REPAIR_XRAY_TEMPLATE", "XUI_SELFSTEAL_ALLOW_FALLBACK_CERT"):
             with self.subTest(flag=flag):
                 result = self.shell(f'fork_allow {flag} "test action"')
                 self.assertNotEqual(result.returncode, 0)
@@ -54,6 +54,7 @@ class PolicyTests(unittest.TestCase):
         values = dict(assignments)
         expected = {
             "XUI_SELFSTEAL_PROXY_INBOUNDS": "auto",
+            "XUI_SELFSTEAL_PANEL_PROXY": "true",
             "XUI_SELFSTEAL_DOMAIN": "",
             "XUI_SELFSTEAL_EXTRA_DOMAINS": "",
             "XUI_SELFSTEAL_MODE": "reality",

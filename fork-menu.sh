@@ -414,6 +414,7 @@ menu_selfsteal() {
     echo "  3) Сменить шаблон сайта-заглушки"
     echo "  4) План изменений (plan)"
     echo "  5) Применить / перегенерировать Nginx SelfSteal (apply)"
+    echo "  6) Вкл/Выкл прокси панели и подписок через 443 (Remnawave-стиль)"
     echo "  0) Назад"
     read -r -p "Выберите действие: " ch
     case "$ch" in
@@ -428,6 +429,24 @@ menu_selfsteal() {
             ;;
         4) run_fork_cmd selfsteal plan; pause_screen ;;
         5) run_fork_cmd selfsteal apply; pause_screen ;;
+        6)
+            local cur_pp next_pp
+            cur_pp=$(env_val XUI_SELFSTEAL_PANEL_PROXY false)
+            next_pp="true"
+            [ "$cur_pp" = "true" ] && next_pp="false"
+            if [ -f "$ENV_FILE" ]; then
+                if grep -qE '^XUI_SELFSTEAL_PANEL_PROXY=' "$ENV_FILE"; then
+                    sed -i "s|^XUI_SELFSTEAL_PANEL_PROXY=.*|XUI_SELFSTEAL_PANEL_PROXY=${next_pp}|" "$ENV_FILE"
+                else
+                    printf '\nXUI_SELFSTEAL_PANEL_PROXY=%s\n' "$next_pp" >> "$ENV_FILE"
+                fi
+                echo -e "${green}XUI_SELFSTEAL_PANEL_PROXY=${next_pp}${plain}"
+                run_fork_cmd selfsteal apply || true
+            else
+                echo -e "${red}.env не найден: ${ENV_FILE}${plain}"
+            fi
+            pause_screen
+            ;;
         0|"") return 0 ;;
     esac
 }
@@ -596,12 +615,13 @@ main_loop() {
         sni_en=$(env_val XUI_SNI_ROUTER_ENABLE false)
         decoy_en=$(env_val XUI_SELFSTEAL_ENABLE false)
         tpl_en=$(env_val XUI_SELFSTEAL_TEMPLATE tech)
+        pp_en=$(env_val XUI_SELFSTEAL_PANEL_PROXY false)
 
         echo -e "${green}====================================================================${plain}"
         echo -e "${bold}                 3x-ui Fork — Панель управления CLI                 ${plain}"
         echo -e "${green}====================================================================${plain}"
         echo -e "  Домен: ${cyan}${cur_dom:-не задан}${plain}   | x-ui: $(svc_badge x-ui) | SelfSteal: $(svc_badge x-ui-decoy) | SNI-router: $(svc_badge x-ui-sni-router)"
-        echo -e "  .env:  SelfSteal=${decoy_en} (${tpl_en}) | SNI-router=${sni_en}"
+        echo -e "  .env:  SelfSteal=${decoy_en} (${tpl_en}) | SNI-router=${sni_en} | Panel-443=${pp_en}"
         echo -e "${green}--------------------------------------------------------------------${plain}"
         echo "   1. Мастер быстрой установки / настройки (Нода локации или RU-мост)"
         echo "   2. Сниппеты и схемы входов (443 sni-router / 443+8448 / без 443 / ключи)"

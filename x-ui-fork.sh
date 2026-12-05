@@ -104,6 +104,11 @@ panel_url() {
             echo "⚠ Сертификат Let's Encrypt не выпущен — активен самоподписанный SSL на IP"
         elif [ -n "$domain" ] && [ "$domain" != "localhost" ]; then
             echo "Панель (HTTPS):        https://${domain}:${port}${base_path}"
+            env_f="/etc/x-ui/.env"
+            [ -f "$env_f" ] || env_f="${PROJECT_DIR}/.env"
+            if grep -qE "^XUI_SELFSTEAL_PANEL_PROXY=true" "$env_f" 2>/dev/null && [ "$base_path" != "/" ]; then
+                echo "Панель (443 Nginx):    https://${domain}${base_path}"
+            fi
             echo "Локально (туннель):    http://localhost:${port}${base_path}"
         else
             echo "Панель (HTTPS):        https://${local_ip}:${port}${base_path}"

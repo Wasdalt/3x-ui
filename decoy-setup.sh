@@ -18,7 +18,8 @@ if [ "${XUI_PANEL_CONTROLLER_ENABLE:-}" = true ] && [ "${XUI_PANEL_CONTROLLER_CO
     for _scope_name in XUI_DB_PATH XUI_SELFSTEAL_DOMAIN XUI_SELFSTEAL_EXTRA_DOMAINS \
         XUI_SNI_ROUTER_INBOUNDS XUI_SELFSTEAL_PORT XUI_AUTO_DB_APPLY \
         XUI_SNI_ROUTER_ENABLE XUI_SELFSTEAL_ENABLE XUI_SELFSTEAL_MODE \
-        XUI_SELFSTEAL_PUBLIC XUI_SELFSTEAL_HTTP_REDIRECT XUI_HAPROXY_ENABLE XUI_AUTO_CERTS \
+        XUI_SELFSTEAL_PUBLIC XUI_SELFSTEAL_HTTP_REDIRECT XUI_SELFSTEAL_PANEL_PROXY \
+        XUI_HAPROXY_ENABLE XUI_AUTO_CERTS \
         XUI_REWRITE_INBOUNDS XUI_HOSTS_SYNC XUI_PANEL_CONTROLLER_ENABLE XUI_PANEL_CONTROLLER_CONTEXT; do
         if [[ -v $_scope_name ]]; then _controller_scope+=("${_scope_name}=${!_scope_name}"); fi
     done
@@ -275,6 +276,34 @@ EOF
     else
         echo "HTTP-маршруты не выбраны; WS/XHTTP/gRPC автоматически не переносятся."
     fi
+    resolve_panel_proxy "http2" ""
+    if [ -n "${PANEL_PROXY_NOTES:-}" ]; then
+        echo "Remnawave-прокси (панель/подписки/заглушка webDomain):"
+        printf '%s\n' "$PANEL_PROXY_NOTES"
+    fi
+}
+
+resolve_panel_proxy() {
+    local h2_listen="${1:-http2}" h2_line="${2:-}"
+    PANEL_PROXY_LOCATIONS=""
+    PANEL_SERVER_BLOCKS=""
+    PANEL_PROXY_NOTES=""
+    fork_policy_enabled XUI_SELFSTEAL_PANEL_PROXY || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    [ -f "${DECOY_ROOT}/panel_routes.py" ] || return 0
+    local json_out
+    json_out=$(python3 "${DECOY_ROOT}/panel_routes.py" \
+        --db "${XUI_DB_PATH:-${CONFIG_DIR}/x-ui.db}" \
+        --socket "${REALITY_SOCKET}" \
+        --backend-port "${SELFSTEAL_PORT}" \
+        --public-dir "${PUBLIC_DIR}" \
+        --reality-domains "${REALITY_DOMAINS:-$REALITY_DOMAIN}" \
+        --h2-listen "$h2_listen" \
+        --h2-line "$h2_line" 2>/dev/null || echo "")
+    [ -n "$json_out" ] || return 0
+    PANEL_PROXY_LOCATIONS=$(printf '%s' "$json_out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('same_domain_locations',''))")
+    PANEL_SERVER_BLOCKS=$(printf '%s' "$json_out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('server_blocks',''))")
+    PANEL_PROXY_NOTES=$(printf '%s' "$json_out" | python3 -c "import json,sys; print('\n'.join('  ' + n for n in json.load(sys.stdin).get('notes',[])))")
 }
 
 generate_reality_nginx_conf() {
@@ -286,6 +315,7 @@ generate_reality_nginx_conf() {
         h2_listen=""
         h2_line="http2 on;"
     fi
+    resolve_panel_proxy "$h2_listen" "$h2_line"
     if fork_policy_enabled XUI_SELFSTEAL_HTTP_REDIRECT; then
         http_redirect_block="    server {
         listen 80;
@@ -331,9 +361,11 @@ http {
         root ${PUBLIC_DIR};
         index index.html;
 ${REALITY_PROXY_LOCATIONS:-}
+${PANEL_PROXY_LOCATIONS:-}
         location / { try_files \$uri \$uri/ =404; }
         location ~ /\. { deny all; }
     }
+${PANEL_SERVER_BLOCKS:-}
 ${http_redirect_block}
 }
 EOF

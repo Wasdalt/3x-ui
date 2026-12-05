@@ -279,6 +279,7 @@ def apply_env_preset(
         "XUI_SELFSTEAL_ENABLE": "true",
         "XUI_SELFSTEAL_MODE": "reality",
         "XUI_SELFSTEAL_PROXY_INBOUNDS": "auto",
+        "XUI_SELFSTEAL_PANEL_PROXY": "true",
         "XUI_SELFSTEAL_HTTP_REDIRECT": "false",
         "XUI_SNI_ROUTER_ENABLE": "true" if use_sni_router else "false",
     }
